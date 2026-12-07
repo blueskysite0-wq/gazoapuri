@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>万能画像コンバーター</title>
+<meta name="description" content="ブラウザだけで動く画像コンバーター。使い道を選ぶだけのかんたんモードと、細かく設定できる詳細モード。画像は外部に送信されません。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232f6df6'/%3E%3Cstop offset='1' stop-color='%237c4dff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='11' fill='url(%23g)'/%3E%3Cpath d='M11 20H29A9 9 0 1 0 26.4 26.4' fill='none' stroke='white' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --text:#1d2330; --muted:#667085; --line:#e3e6ec;
+  --accent:#2f6df6; --accent-soft:#e8f0ff; --ok:#12805c; --danger:#c0392b;
+  --radius:12px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#12151b; --panel:#1b1f27; --text:#e8ebf1; --muted:#9aa3b2; --line:#2c323d; --accent:#6c9bff; --accent-soft:#222c44; --ok:#4cc79a; --danger:#ff7a6b;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.6}
+header{max-width:1200px;margin:0 auto;padding:20px 16px 4px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.logo{display:block;margin-bottom:8px;color:var(--text)}
+.logo svg{display:block;height:36px;width:auto}
+h1{font-size:1.4rem;margin:0}
+header p{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--panel)}
+.seg button{border:0;background:transparent;padding:8px 18px;border-radius:999px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--accent);color:#fff}
+
+main{margin:0 auto;padding:16px;display:grid;gap:16px;align-items:start}
+main[data-mode="simple"]{max-width:860px;grid-template-columns:1fr}
+main[data-mode="simple"] #panelAdv{display:none}
+main[data-mode="advanced"]{max-width:1200px;grid-template-columns:380px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"adv files" "adv result"}
+main[data-mode="advanced"] #secPurpose{display:none}
+main[data-mode="advanced"] #panelAdv{grid-area:adv}
+main[data-mode="advanced"] #secFiles{grid-area:files}
+main[data-mode="advanced"] #secResult{grid-area:result}
+main[data-mode="advanced"] .stepno{display:none}
+@media (max-width:860px){
+  main[data-mode="advanced"]{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"files" "adv" "result"}
+}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{font-size:1rem;margin:0 0 10px}
+.stepno{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;margin-right:6px}
+.section{margin-bottom:18px}
+.section:last-child{margin-bottom:0}
+.section h3{font-size:.95rem;margin:0 0 10px}
+.group-title{font-size:.78rem;color:var(--muted);margin:10px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.chip span{display:block;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:.82rem;background:var(--panel);cursor:pointer}
+.chip input:checked + span{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted)}
+input[type=number],select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);width:100%}
+input[type=number]{width:110px}
+input[type=range]{width:100%}
+.check{display:flex;gap:6px;align-items:center;font-size:.86rem;margin-top:8px}
+.hint{font-size:.78rem;color:var(--muted);margin-top:6px}
+[hidden]{display:none!important}
+
+/* かんたんモード: 使い道カード */
+.purposes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pcard{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer;font:inherit}
+.pcard:hover{border-color:var(--accent)}
+.pcard .ic{font-size:1.5rem;line-height:1.3}
+.pcard .t{font-weight:700;font-size:.92rem}
+.pcard .d{font-size:.76rem;color:var(--muted)}
+.pcard.on{border-color:var(--accent);background:var(--accent-soft)}
+.simple-extra{margin-top:14px;display:grid;gap:12px}
+.summary{margin-top:14px;padding:10px 12px;background:var(--accent-soft);border-radius:10px;font-size:.88rem}
+
+/* 画像追加 */
+.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:30px 16px;text-align:center;cursor:pointer;background:var(--panel);transition:.15s}
+.drop.compact{padding:14px 16px}
+.drop.compact .big{display:none}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .big{font-size:2rem;line-height:1.2}
+.drop strong{display:block;font-size:1.05rem}
+.drop small{color:var(--muted)}
+
+/* 結果 */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.toolbar .grow{flex:1;color:var(--muted);font-size:.88rem;min-width:180px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:84px 1fr auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px}
+.thumb{width:84px;height:84px;border-radius:8px;background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 0 0/16px 16px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.thumb img{max-width:100%;max-height:100%;display:block}
+.meta{min-width:0;font-size:.85rem}
+.meta .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta .sub{color:var(--muted)}
+.meta .good{color:var(--ok);font-weight:600}
+.meta .err{color:var(--danger)}
+.actions{display:flex;flex-direction:column;gap:6px}
+.actions a,.actions button{font-size:.8rem;padding:6px 12px;text-align:center;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.actions a.dl{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:24px;font-size:.9rem}
+footer{max-width:1200px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);font-size:.78rem}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <span class="logo">
+      <svg viewBox="0 0 164 40" role="img" aria-label="eddx" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="eddxBadge" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2f6df6"/>
+            <stop offset="1" stop-color="#7c4dff"/>
+          </linearGradient>
+          <linearGradient id="eddxX" gradientUnits="userSpaceOnUse" x1="136" y1="14" x2="156" y2="34">
+            <stop offset="0" stop-color="#3b82f6"/>
+            <stop offset="1" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <!-- マーク -->
+        <rect width="40" height="40" rx="11" fill="url(#eddxBadge)"/>
+        <path d="M11 20H29A9 9 0 1 0 26.4 26.4" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="31" cy="9.5" r="2.2" fill="#5eead4"/>
+        <!-- 文字 eddx -->
+        <g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M56 24H76A10 10 0 1 0 73.1 31.1"/>
+          <path d="M102 24A10 10 0 1 0 82 24A10 10 0 1 0 102 24M102 6V34"/>
+          <path d="M128 24A10 10 0 1 0 108 24A10 10 0 1 0 128 24M128 6V34"/>
+          <path d="M136 14L156 34M156 14L136 34" stroke="url(#eddxX)"/>
+        </g>
+      </svg>
+    </span>
+    <h1>万能画像コンバーター</h1>
+    <p>画像はあなたのブラウザの中だけで処理され、外部には送信されません。</p>
+  </div>
+  <div class="seg" role="group" aria-label="モード切り替え">
+    <button id="modeSimple" class="on" aria-pressed="true">かんたん</button>
+    <button id="modeAdv" aria-pressed="false">詳細設定</button>
+  </div>
+</header>
+
+<main id="main" data-mode="simple">
+
+  <!-- 画像を追加 -->
+  <section class="card" id="secFiles" aria-label="画像を選ぶ">
+    <h2><span class="stepno">1</span>写真を選ぶ</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="画像を選択">
+      <div class="big" aria-hidden="true">🖼️</div>
+      <strong>ここに写真をドラッグ&ドロップ</strong>
+      <small>またはクリックして選択 / Ctrl+V で貼り付け(複数枚OK)</small>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+  </section>
+
+  <!-- かんたんモード: 使い道 -->
+  <section class="card" id="secPurpose" aria-label="使い道を選ぶ">
+    <h2><span class="stepno">2</span>使い道を選ぶ(選ぶだけで自動で変換します)</h2>
+    <div class="purposes" id="purposes" role="radiogroup" aria-label="使い道"></div>
+
+    <div class="simple-extra">
+      <div>
+        <div class="group-title">保存する形式</div>
+        <div class="chips" id="sFmtChips"></div>
+        <div class="hint">「おまかせ」は使い道に合わせて自動で選びます。</div>
+      </div>
+      <div id="sFitBox" hidden>
+        <div class="group-title">写真の合わせ方(縦横の比率が違うとき)</div>
+        <div class="chips" id="sFitChips"></div>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+  </section>
+
+  <!-- 詳細モード: 設定パネル -->
+  <section class="card" id="panelAdv" aria-label="詳細設定">
+    <div class="section">
+      <h3>① 大きさのパターン</h3>
+      <div id="presets"></div>
+
+      <div id="customBox" hidden>
+        <div class="row">
+          <label class="field">幅 (px)<input type="number" id="cw" min="1" max="16000" placeholder="例 800"></label>
+          <label class="field">高さ (px)<input type="number" id="ch" min="1" max="16000" placeholder="例 600"></label>
+        </div>
+        <div class="hint">片方だけ入力すると縦横比を保ったまま変更します。両方入力すると、その大きさに合わせます。</div>
+      </div>
+
+      <div id="fitBox" hidden>
+        <div class="group-title">縦横比が合わないとき</div>
+        <div class="chips" id="fitChips"></div>
+        <div class="hint" id="fitHint"></div>
+      </div>
+
+      <label class="check" id="noUpBox" hidden><input type="checkbox" id="noUp" checked>元より大きくしない(拡大しない)</label>
+    </div>
+
+    <div class="section">
+      <h3>② 形式と画質</h3>
+      <label class="field">出力形式
+        <select id="format">
+          <option value="jpeg">JPG</option>
+          <option value="png">PNG</option>
+          <option value="webp" selected>WebP(軽くておすすめ)</option>
+          <option value="keep">元の形式のまま</option>
+        </select>
+      </label>
+      <label class="field" style="margin-top:10px"><span>画質: <b id="qv">85</b></span>
+        <input type="range" id="quality" min="10" max="100" value="85">
+      </label>
+      <div class="hint" id="qHint"></div>
+    </div>
+
+    <div class="section">
+      <h3>③ 向きと仕上げ</h3>
+      <label class="field">回転
+        <select id="rotate">
+          <option value="0">回転しない</option>
+          <option value="90">右に90°</option>
+          <option value="180">180°</option>
+          <option value="270">左に90°</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="flip">左右を反転する</label>
+      <label class="field" style="margin-top:10px">フィルター
+        <select id="filter">
+          <option value="none">なし</option>
+          <option value="gray">モノクロ</option>
+          <option value="sepia">セピア</option>
+          <option value="invert">色反転</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="field">背景色(余白・透明部分)
+          <input type="color" id="bg" value="#ffffff" style="width:64px;height:34px;padding:2px">
+        </label>
+        <label class="check" style="margin-top:18px"><input type="checkbox" id="transparent">背景を透明にする</label>
+      </div>
+      <div class="hint" id="bgHint"></div>
+    </div>
+
+    <div class="section">
+      <h3>④ ファイル名</h3>
+      <label class="check" style="margin-top:0"><input type="checkbox" id="suffix" checked>末尾にサイズを付ける(例: photo_1280x720.jpg)</label>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="card" id="secResult" aria-label="変換結果">
+    <h2><span class="stepno">3</span>変換結果を保存する</h2>
+    <div class="toolbar">
+      <div class="grow" id="status">写真を追加してください</div>
+      <button id="clear" disabled>すべて削除</button>
+      <button id="zip" class="primary" disabled>まとめてZIPで保存</button>
+    </div>
+    <div class="list" id="list"><div class="empty">写真を追加すると、ここに変換結果が表示されます</div></div>
+  </section>
+</main>
+
+<footer>
+  撮影場所などのメタ情報(EXIF)は、変換後の画像には引き継がれません。HEIC など、お使いのブラウザで開けない形式は変換できません。
+</footer>
+
+<script>
+'use strict';
+
+/* ================= サイズのパターン(詳細モード) ================= */
+const PRESET_GROUPS = [
+  { title: 'そのまま', items: [
+    { id: 'original', label: '元のサイズ', type: 'original' },
+  ]},
+  { title: '長辺を指定(縦横比そのまま)', items: [
+    { id: 'long3840', label: '長辺 3840', type: 'long', v: 3840 },
+    { id: 'long2560', label: '長辺 2560', type: 'long', v: 2560 },
+    { id: 'long1920', label: '長辺 1920', type: 'long', v: 1920 },
+    { id: 'long1280', label: '長辺 1280', type: 'long', v: 1280 },
+    { id: 'long1024', label: '長辺 1024', type: 'long', v: 1024 },
+    { id: 'long800',  label: '長辺 800',  type: 'long', v: 800 },
+    { id: 'long512',  label: '長辺 512',  type: 'long', v: 512 },
+    { id: 'long256',  label: '長辺 256',  type: 'long', v: 256 },
+  ]},
+  { title: '倍率', items: [
+    { id: 'scale200', label: '200%', type: 'scale', v: 2 },
+    { id: 'scale75',  label: '75%',  type: 'scale', v: .75 },
+    { id: 'scale50',  label: '50%',  type: 'scale', v: .5 },
+    { id: 'scale25',  label: '25%',  type: 'scale', v: .25 },
+  ]},
+  { title: 'SNS・Web(サイズ固定)', items: [
+    { id: 'x',       label: 'X 投稿 1600×900',        type: 'fixed', w: 1600, h: 900 },
+    { id: 'ogp',     label: 'OGP 1200×630',           type: 'fixed', w: 1200, h: 630 },
+    { id: 'igsq',    label: 'Instagram 正方形 1080×1080', type: 'fixed', w: 1080, h: 1080 },
+    { id: 'igpt',    label: 'Instagram 縦 1080×1350', type: 'fixed', w: 1080, h: 1350 },
+    { id: 'story',   label: 'ストーリー 1080×1920',   type: 'fixed', w: 1080, h: 1920 },
+    { id: 'yt',      label: 'YouTubeサムネ 1280×720', type: 'fixed', w: 1280, h: 720 },
+  ]},
+  { title: 'スライド・印刷(サイズ固定)', items: [
+    { id: 'fhd',  label: 'フルHD 1920×1080', type: 'fixed', w: 1920, h: 1080 },
+    { id: 'hd',   label: 'HD 1280×720',      type: 'fixed', w: 1280, h: 720 },
+    { id: 'xga',  label: '4:3 1024×768',     type: 'fixed', w: 1024, h: 768 },
+    { id: 'a4',   label: 'A4 縦 300dpi 2480×3508', type: 'fixed', w: 2480, h: 3508 },
+    { id: 'card', label: 'ハガキ 300dpi 1181×1748', type: 'fixed', w: 1181, h: 1748 },
+  ]},
+  { title: 'アイコン(正方形)', items: [
+    { id: 'ic512', label: '512×512', type: 'fixed', w: 512, h: 512 },
+    { id: 'ic192', label: '192×192', type: 'fixed', w: 192, h: 192 },
+    { id: 'ic180', label: '180×180 (Apple)', type: 'fixed', w: 180, h: 180 },
+    { id: 'ic64',  label: '64×64',   type: 'fixed', w: 64,  h: 64 },
+    { id: 'ic32',  label: '32×32',   type: 'fixed', w: 32,  h: 32 },
+  ]},
+  { title: '自由に指定', items: [
+    { id: 'custom', label: 'カスタム(幅×高さ)', type: 'custom' },
+  ]},
+];
+const ALL_PRESETS = PRESET_GROUPS.flatMap(g => g.items);
+const presetById = id => ALL_PRESETS.find(p => p.id === id);
+
+const FIT_MODES = [
+  { id: 'cover',   label: '切り抜く', hint: '指定サイズいっぱいに表示し、はみ出した部分を中央基準で切り取ります。' },
+  { id: 'contain', label: '余白をつける', hint: '画像全体を収め、足りない部分を背景色(または透明)で埋めます。' },
+  { id: 'stretch', label: '引き伸ばす', hint: '縦横比を無視して指定サイズに合わせます(絵が歪みます)。' },
+];
+
+/* ================= 使い道(かんたんモード) ================= */
+const PURPOSES = [
+  { id: 'mail',    icon: '💬', title: 'メール・LINEで送る', desc: '軽くして送りやすく',     preset: 'long1280', format: 'jpeg', quality: 80 },
+  { id: 'web',     icon: '🌐', title: 'ブログ・Webサイト',  desc: 'きれいで軽いWebP',       preset: 'long1920', format: 'webp', quality: 85 },
+  { id: 'x',       icon: '🐦', title: 'X(Twitter)投稿',    desc: '1600×900',               preset: 'x',        format: 'jpeg', quality: 90 },
+  { id: 'igsq',    icon: '📷', title: 'Instagram 正方形',   desc: '1080×1080',              preset: 'igsq',     format: 'jpeg', quality: 90 },
+  { id: 'igpt',    icon: '📸', title: 'Instagram 縦長',     desc: '1080×1350',              preset: 'igpt',     format: 'jpeg', quality: 90 },
+  { id: 'story',   icon: '📱', title: 'ストーリー・リール', desc: '1080×1920',              preset: 'story',    format: 'jpeg', quality: 90 },
+  { id: 'yt',      icon: '🎬', title: 'YouTubeサムネ',      desc: '1280×720',               preset: 'yt',       format: 'jpeg', quality: 90 },
+  { id: 'slide',   icon: '🖥️', title: 'スライド・資料',     desc: 'フルHD 1920×1080',       preset: 'fhd',      format: 'jpeg', quality: 90 },
+  { id: 'print',   icon: '🖨️', title: 'A4で印刷',           desc: '2480×3508(300dpi)',      preset: 'a4',       format: 'jpeg', quality: 92 },
+  { id: 'icon',    icon: '🔖', title: 'アイコン',           desc: '512×512・背景透明',      preset: 'ic512',    format: 'png',  quality: 100, transparent: true },
+  { id: 'half',    icon: '📐', title: '半分の大きさに',     desc: '縦横それぞれ50%',        preset: 'scale50',  format: 'keep', quality: 90 },
+  { id: 'convert', icon: '🔄', title: '形式だけ変える',     desc: '大きさはそのまま',       preset: 'original', format: 'webp', quality: 90 },
+];
+const SIMPLE_FORMATS = [
+  { id: 'auto', label: 'おまかせ' }, { id: 'jpeg', label: 'JPG' }, { id: 'png', label: 'PNG' }, { id: 'webp', label: 'WebP' },
+];
+const SIMPLE_FITS = [
+  { id: 'cover', label: '切り抜く(おすすめ)' }, { id: 'contain', label: '全体を入れる(余白あり)' },
+];
+const FORMAT_LABEL = { jpeg: 'JPG', png: 'PNG', webp: 'WebP', keep: '元の形式' };
+
+function describePreset(p) {
+  switch (p.type) {
+    case 'original': return '元の大きさ';
+    case 'long': return `長辺${p.v}px(縦横比そのまま)`;
+    case 'scale': return `縦横${Math.round(p.v * 100)}%`;
+    case 'fixed': return `${p.w}×${p.h}px`;
+    default: return 'カスタム';
+  }
+}
+
+/* ================= 状態 ================= */
+const state = {
+  mode: 'simple',
+  advTouched: false,
+  // かんたん
+  purpose: 'mail', sfmt: 'auto', sfit: 'cover',
+  // 詳細
+  preset: presetById('long1280'), fit: 'cover',
+  items: [], run: 0,
+};
+let nextId = 1;
+
+const $ = id => document.getElementById(id);
+const els = {
+  main: $('main'), modeSimple: $('modeSimple'), modeAdv: $('modeAdv'),
+  purposes: $('purposes'), sFmtChips: $('sFmtChips'), sFitChips: $('sFitChips'), sFitBox: $('sFitBox'), summary: $('summary'),
+  presets: $('presets'), customBox: $('customBox'), cw: $('cw'), ch: $('ch'),
+  fitBox: $('fitBox'), fitChips: $('fitChips'), fitHint: $('fitHint'),
+  noUpBox: $('noUpBox'), noUp: $('noUp'),
+  format: $('format'), quality: $('quality'), qv: $('qv'), qHint: $('qHint'),
+  rotate: $('rotate'), flip: $('flip'), suffix: $('suffix'),
+  filter: $('filter'), bg: $('bg'), transparent: $('transparent'), bgHint: $('bgHint'),
+  drop: $('drop'), file: $('file'), status: $('status'), list: $('list'),
+  clear: $('clear'), zip: $('zip'),
+};
+
+/* ================= UIの組み立て ================= */
+function chipGroup(container, name, options, current, onPick) {
+  container.textContent = '';
+  for (const o of options) {
+    const l = document.createElement('label');
+    l.className = 'chip';
+    const i = document.createElement('input');
+    i.type = 'radio'; i.name = name; i.value = o.id; i.checked = o.id === current;
+    i.addEventListener('change', () => onPick(o.id));
+    const s = document.createElement('span');
+    s.textContent = o.label;
+    l.append(i, s);
+    container.append(l);
+  }
+}
+function checkRadio(name, value) {
+  const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (el) el.checked = true;
+}
+
+function buildAdvancedUI() {
+  for (const g of PRESET_GROUPS) {
+    const t = document.createElement('div');
+    t.className = 'group-title';
+    t.textContent = g.title;
+    const c = document.createElement('div');
+    c.className = 'chips';
+    chipGroup(c, 'preset', g.items, state.preset.id, id => {
+      state.preset = presetById(id); state.advTouched = true; syncUI(); schedule();
+    });
+    els.presets.append(t, c);
+  }
+  chipGroup(els.fitChips, 'fit', FIT_MODES, state.fit, id => {
+    state.fit = id; state.advTouched = true; syncUI(); schedule();
+  });
+}
+
+function buildSimpleUI() {
+  els.purposes.textContent = '';
+  for (const pu of PURPOSES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pcard';
+    b.dataset.id = pu.id;
+    b.setAttribute('role', 'radio');
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = pu.icon; ic.setAttribute('aria-hidden', 'true');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = pu.title;
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = pu.desc;
+    b.append(ic, t, d);
+    b.addEventListener('click', () => { state.purpose = pu.id; updateSimpleUI(); schedule(); });
+    els.purposes.append(b);
+  }
+  chipGroup(els.sFmtChips, 'sfmt', SIMPLE_FORMATS, state.sfmt, id => { state.sfmt = id; updateSimpleUI(); schedule(); });
+  chipGroup(els.sFitChips, 'sfit', SIMPLE_FITS, state.sfit, id => { state.sfit = id; updateSimpleUI(); schedule(); });
+}
+
+/* ================= 設定の取得 ================= */
+const curPurpose = () => PURPOSES.find(p => p.id === state.purpose);
+
+function simpleOptions() {
+  const pu = curPurpose();
+  const format = state.sfmt === 'auto' ? pu.format : state.sfmt;
+  return {
+    preset: presetById(pu.preset), fit: state.sfit, noUp: true,
+    format, quality: pu.quality, filter: 'none', bg: '#ffffff',
+    transparent: !!pu.transparent && format !== 'jpeg',
+    rotate: 0, flip: false, suffix: true,
+  };
+}
+function advancedOptions() {
+  return {
+    preset: state.preset, fit: state.fit, noUp: els.noUp.checked,
+    format: els.format.value, quality: Number(els.quality.value),
+    filter: els.filter.value, bg: els.bg.value, transparent: els.transparent.checked,
+    rotate: Number(els.rotate.value), flip: els.flip.checked, suffix: els.suffix.checked,
+  };
+}
+const currentOptions = () => state.mode === 'simple' ? simpleOptions() : advancedOptions();
+
+/* ================= 画面の同期 ================= */
+function updateSimpleUI() {
+  for (const b of els.purposes.children) {
+    const on = b.dataset.id === state.purpose;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  }
+  const pu = curPurpose();
+  const o = simpleOptions();
+  els.sFitBox.hidden = o.preset.type !== 'fixed';
+  const q = o.format === 'png' ? '' : `(画質 ${o.quality})`;
+  els.summary.textContent = `選択中: ${pu.title} → ${describePreset(o.preset)}・${FORMAT_LABEL[o.format]}${q}`;
+}
+
+function usesFit(p) {
+  if (p.type === 'fixed') return true;
+  if (p.type === 'custom') return Number(els.cw.value) > 0 && Number(els.ch.value) > 0;
+  return false;
+}
+
+function syncUI() {
+  const p = state.preset;
+  els.customBox.hidden = p.type !== 'custom';
+  els.fitBox.hidden = !usesFit(p);
+  els.fitHint.textContent = FIT_MODES.find(f => f.id === state.fit).hint;
+  els.noUpBox.hidden = p.type !== 'long';
+  const fmt = els.format.value;
+  els.quality.disabled = fmt === 'png';
+  els.qHint.textContent = fmt === 'png'
+    ? 'PNGは劣化しない形式のため、画質の設定は使いません。'
+    : '数値を下げるとファイルが軽くなります。迷ったら 80〜85 がおすすめです。';
+  els.transparent.disabled = fmt === 'jpeg';
+  els.bgHint.textContent = fmt === 'jpeg'
+    ? 'JPGは透明にできないため、背景色で塗ります。'
+    : '透明にするとPNG・WebPでは余白や透明部分がそのまま残ります。';
+  els.qv.textContent = els.quality.value;
+}
+
+/* かんたんモードの選択内容を詳細モードに引き継ぐ */
+function copySimpleToAdvanced() {
+  const o = simpleOptions();
+  state.preset = o.preset; state.fit = o.fit;
+  els.noUp.checked = true;
+  els.format.value = o.format; els.quality.value = o.quality;
+  els.filter.value = 'none'; els.bg.value = '#ffffff';
+  els.transparent.checked = o.transparent;
+  els.rotate.value = '0'; els.flip.checked = false; els.suffix.checked = true;
+  checkRadio('preset', state.preset.id);
+  checkRadio('fit', state.fit);
+}
+
+function setMode(m) {
+  if (m === 'advanced' && state.mode === 'simple' && !state.advTouched) copySimpleToAdvanced();
+  state.mode = m;
+  els.main.dataset.mode = m;
+  els.modeSimple.classList.toggle('on', m === 'simple');
+  els.modeAdv.classList.toggle('on', m === 'advanced');
+  els.modeSimple.setAttribute('aria-pressed', String(m === 'simple'));
+  els.modeAdv.setAttribute('aria-pressed', String(m === 'advanced'));
+  try { localStorage.setItem('imgconv-mode', m); } catch (_) {}
+  syncUI(); updateSimpleUI(); schedule();
+}
+els.modeSimple.addEventListener('click', () => setMode('simple'));
+els.modeAdv.addEventListener('click', () => setMode('advanced'));
+
+/* ================= 画像の読み込み ================= */
+async function decode(file) {
+  if (window.createImageBitmap) {
+    try { const b = await createImageBitmap(file); return { src: b, w: b.width, h: b.height, close: () => b.close() }; } catch (_) {}
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: () => {} };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ================= サイズ計算 ================= */
+function planSize(sw, sh, p, opt) {
+  const r = Math.round;
+  const clamp = v => Math.max(1, Math.min(16000, r(v)));
+  switch (p.type) {
+    case 'original': return { ow: sw, oh: sh, mode: 'plain' };
+    case 'scale': return { ow: clamp(sw * p.v), oh: clamp(sh * p.v), mode: 'plain' };
+    case 'long': {
+      let k = p.v / Math.max(sw, sh);
+      if (opt.noUp && k > 1) k = 1;
+      return { ow: clamp(sw * k), oh: clamp(sh * k), mode: 'plain' };
+    }
+    case 'fixed': return { ow: p.w, oh: p.h, mode: opt.fit };
+    case 'custom': {
+      const w = Number(els.cw.value) || 0, h = Number(els.ch.value) || 0;
+      if (w && h) return { ow: clamp(w), oh: clamp(h), mode: opt.fit };
+      if (w) return { ow: clamp(w), oh: clamp(sh * w / sw), mode: 'plain' };
+      if (h) return { ow: clamp(sw * h / sh), oh: clamp(h), mode: 'plain' };
+      return { ow: sw, oh: sh, mode: 'plain' };
+    }
+  }
+}
+
+/* ================= 変換本体 ================= */
+function extOf(mime) { return { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mime] || 'png'; }
+
+function pickMime(file, fmt) {
+  if (fmt === 'keep') {
+    return ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ? file.type : 'image/png';
+  }
+  return 'image/' + fmt;
+}
+
+function applyFilter(ctx, w, h, kind) {
+  if (kind === 'none') return;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (kind === 'gray') {
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      d[i] = d[i + 1] = d[i + 2] = y;
+    } else if (kind === 'sepia') {
+      d[i]     = Math.min(255, 0.393 * r + 0.769 * g + 0.189 * b);
+      d[i + 1] = Math.min(255, 0.349 * r + 0.686 * g + 0.168 * b);
+      d[i + 2] = Math.min(255, 0.272 * r + 0.534 * g + 0.131 * b);
+    } else if (kind === 'invert') {
+      d[i] = 255 - r; d[i + 1] = 255 - g; d[i + 2] = 255 - b;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function toBlob(canvas, mime, q) {
+  return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('この形式での書き出しに失敗しました')), mime, q));
+}
+
+async function convertOne(file, opt) {
+  const dec = await decode(file);
+  let tmp = null;
+  try {
+    // 回転・反転(必要なときだけ)
+    let src = dec.src, iw = dec.w, ih = dec.h;
+    if (opt.rotate || opt.flip) {
+      const swap = opt.rotate === 90 || opt.rotate === 270;
+      tmp = document.createElement('canvas');
+      tmp.width = swap ? dec.h : dec.w;
+      tmp.height = swap ? dec.w : dec.h;
+      const t = tmp.getContext('2d');
+      t.translate(tmp.width / 2, tmp.height / 2);
+      if (opt.flip) t.scale(-1, 1);
+      t.rotate(opt.rotate * Math.PI / 180);
+      t.drawImage(dec.src, -dec.w / 2, -dec.h / 2);
+      src = tmp; iw = tmp.width; ih = tmp.height;
+    }
+
+    const { ow, oh, mode } = planSize(iw, ih, opt.preset, opt);
+    if (ow * oh > 120e6) throw new Error('出力サイズが大きすぎます(上限 約1.2億ピクセル)');
+    const canvas = document.createElement('canvas');
+    canvas.width = ow; canvas.height = oh;
+    const ctx = canvas.getContext('2d', { willReadFrequently: opt.filter !== 'none' });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const mime = pickMime(file, opt.format);
+    if (mime === 'image/jpeg' || !opt.transparent) { ctx.fillStyle = opt.bg; ctx.fillRect(0, 0, ow, oh); }
+
+    if (mode === 'cover') {
+      const k = Math.max(ow / iw, oh / ih);
+      const sw = ow / k, sh = oh / k;
+      ctx.drawImage(src, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, ow, oh);
+    } else if (mode === 'contain') {
+      const k = Math.min(ow / iw, oh / ih);
+      const dw = iw * k, dh = ih * k;
+      ctx.drawImage(src, 0, 0, iw, ih, (ow - dw) / 2, (oh - dh) / 2, dw, dh);
+    } else {
+      ctx.drawImage(src, 0, 0, iw, ih, 0, 0, ow, oh);
+    }
+    applyFilter(ctx, ow, oh, opt.filter);
+
+    const blob = await toBlob(canvas, mime, mime === 'image/png' ? undefined : opt.quality / 100);
+    canvas.width = canvas.height = 0;
+    return { blob, mime, ow, oh, sw: dec.w, sh: dec.h, suffix: opt.suffix, url: URL.createObjectURL(blob) };
+  } finally {
+    if (tmp) tmp.width = tmp.height = 0;
+    dec.close();
+  }
+}
+
+/* ================= 一括処理 ================= */
+let timer = null;
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(processAll, 250);
+}
+
+async function processAll() {
+  const run = ++state.run;
+  const opt = currentOptions();
+  const total = state.items.length;
+  if (!total) { render(); return; }
+  let done = 0;
+  els.zip.disabled = true;
+  for (const item of state.items) {
+    if (run !== state.run) return;   // 設定が変わったので中断(新しい処理が引き継ぐ)
+    els.status.textContent = `変換中… ${done + 1} / ${total}`;
+    if (item.result && item.result.url) URL.revokeObjectURL(item.result.url);
+    try { item.result = await convertOne(item.file, opt); item.error = null; }
+    catch (e) { item.result = null; item.error = e.message || '変換できませんでした'; }
+    done++;
+    render();
+    await new Promise(r => setTimeout(r)); // 画面を更新させる
+  }
+  if (run === state.run) render(true);
+}
+
+/* ================= 表示 ================= */
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(2) + ' MB';
+}
+
+function outName(item, used) {
+  const base = item.file.name.replace(/\.[^.]+$/, '') || 'image';
+  const r = item.result;
+  let name = `${base}${r.suffix ? `_${r.ow}x${r.oh}` : ''}.${extOf(r.mime)}`;
+  if (used) {
+    let n = 2, cand = name;
+    while (used.has(cand)) cand = name.replace(/(\.[^.]+)$/, `_${n++}$1`);
+    used.add(cand);
+    name = cand;
+  }
+  return name;
+}
+
+function render(finished) {
+  const items = state.items;
+  els.drop.classList.toggle('compact', items.length > 0);
+  els.clear.disabled = !items.length;
+  const ok = items.filter(i => i.result);
+  els.zip.disabled = !ok.length;
+  if (!items.length) {
+    els.list.innerHTML = '<div class="empty">写真を追加すると、ここに変換結果が表示されます</div>';
+    els.status.textContent = '写真を追加してください';
+    return;
+  }
+  if (finished) {
+    const before = ok.reduce((s, i) => s + i.file.size, 0);
+    const after = ok.reduce((s, i) => s + i.result.blob.size, 0);
+    els.status.textContent = ok.length
+      ? `✅ ${ok.length}枚を変換しました(合計 ${fmtBytes(before)} → ${fmtBytes(after)})`
+      : '変換できた画像がありません';
+  }
+  els.list.textContent = '';
+  for (const item of items) {
+    const el = document.createElement('div');
+    el.className = 'item';
+
+    const th = document.createElement('div'); th.className = 'thumb';
+    if (item.result) { const im = document.createElement('img'); im.src = item.result.url; im.alt = ''; th.append(im); }
+
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = item.file.name; nm.title = item.file.name;
+    meta.append(nm);
+    if (item.result) {
+      const r = item.result;
+      const a = document.createElement('div'); a.className = 'sub';
+      a.textContent = `${r.sw}×${r.sh} → ${r.ow}×${r.oh}`;
+      const b = document.createElement('div');
+      const diff = Math.round((1 - r.blob.size / item.file.size) * 100);
+      b.append(`${fmtBytes(item.file.size)} → ${fmtBytes(r.blob.size)} `);
+      const tag = document.createElement('span');
+      tag.className = diff > 0 ? 'good' : 'sub';
+      tag.textContent = diff > 0 ? `(-${diff}%)` : `(+${-diff}%)`;
+      b.append(tag);
+      meta.append(a, b);
+    } else if (item.error) {
+      const e = document.createElement('div'); e.className = 'err'; e.textContent = item.error;
+      meta.append(e);
+    } else {
+      const w = document.createElement('div'); w.className = 'sub'; w.textContent = '変換待ち…';
+      meta.append(w);
+    }
+
+    const act = document.createElement('div'); act.className = 'actions';
+    if (item.result) {
+      const dl = document.createElement('a');
+      dl.className = 'dl';
+      dl.href = item.result.url; dl.download = outName(item); dl.textContent = '保存';
+      act.append(dl);
+    }
+    const rm = document.createElement('button'); rm.textContent = '削除';
+    rm.addEventListener('click', () => removeItem(item.id));
+    act.append(rm);
+
+    el.append(th, meta, act);
+    els.list.append(el);
+  }
+}
+
+function removeItem(id) {
+  const i = state.items.findIndex(x => x.id === id);
+  if (i < 0) return;
+  const [it] = state.items.splice(i, 1);
+  if (it.result && it.result.url) URL.revokeObjectURL(it.result.url);
+  render(true);
+}
+
+/* ================= 追加・クリア ================= */
+function addFiles(files) {
+  const imgs = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i.test(f.name));
+  if (!imgs.length) { els.status.textContent = '画像ファイルが見つかりませんでした'; return; }
+  for (const f of imgs) state.items.push({ id: nextId++, file: f, result: null, error: null });
+  render();
+  processAll();
+}
+
+els.drop.addEventListener('click', () => els.file.click());
+els.drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.file.click(); } });
+els.file.addEventListener('change', () => { addFiles(els.file.files); els.file.value = ''; });
+['dragenter', 'dragover'].forEach(t => els.drop.addEventListener(t, e => { e.preventDefault(); els.drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => els.drop.addEventListener(t, e => { e.preventDefault(); els.drop.classList.remove('over'); }));
+els.drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { if (e.target !== els.drop && !els.drop.contains(e.target)) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+window.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addFiles(fs); });
+
+els.clear.addEventListener('click', () => {
+  state.run++;
+  for (const it of state.items) if (it.result && it.result.url) URL.revokeObjectURL(it.result.url);
+  state.items = [];
+  render();
+});
+
+['input', 'change'].forEach(t => {
+  for (const el of [els.cw, els.ch, els.noUp, els.format, els.quality, els.filter, els.bg, els.transparent, els.rotate, els.flip, els.suffix]) {
+    el.addEventListener(t, () => { state.advTouched = true; syncUI(); schedule(); });
+  }
+});
+
+/* ================= ZIP(外部ライブラリなし・無圧縮) ================= */
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+async function makeZip(entries) {
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const e of entries) {
+    const data = new Uint8Array(await e.blob.arrayBuffer());
+    const nameB = enc.encode(e.name);
+    const crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, nameB.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, nameB, data);
+
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nameB.length, true);
+    ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true);
+    ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+    central.push(ch.buffer, nameB);
+    offset += 30 + nameB.length + data.length;
+  }
+  const cdSize = central.reduce((s, b) => s + b.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(4, 0, true); end.setUint16(6, 0, true);
+  end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true); end.setUint16(20, 0, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+els.zip.addEventListener('click', async () => {
+  const used = new Set();
+  const entries = state.items.filter(i => i.result).map(i => ({ name: outName(i, used), blob: i.result.blob }));
+  if (!entries.length) return;
+  els.zip.disabled = true;
+  try {
+    const blob = await makeZip(entries);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'converted-images.zip';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } finally { els.zip.disabled = false; }
+});
+
+/* ================= 起動 ================= */
+buildSimpleUI();
+buildAdvancedUI();
+syncUI();
+updateSimpleUI();
+render();
+try { if (localStorage.getItem('imgconv-mode') === 'advanced') setMode('advanced'); } catch (_) {}
+</script>
+</body>
+</html>
